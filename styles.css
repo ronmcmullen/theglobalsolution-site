@@ -33,3 +33,17 @@ a{color:inherit;text-decoration:none}.brand{font-family:Newsreader,serif;font-si
 .hero{padding-top:20px}
 .fade{opacity:0;transform:translateY(.6em);transition:opacity .7s ease,transform .7s ease}.fade.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.fade{opacity:1;transform:none;transition:none}}
+/* sizing matched to live site */
+h1{letter-spacing:-.025em}
+h2{font-size:clamp(2.2rem,5.3vw,4.2rem);letter-spacing:-.02em;max-width:20ch}
+h3{font-size:clamp(1.6rem,3.5vw,2.2rem);letter-spacing:-.01em;line-height:1.08}
+.wrap{padding-top:clamp(80px,15vw,160px);padding-bottom:clamp(80px,15vw,160px)}
+.dark .wrap{padding-top:clamp(80px,15vw,160px)}
+.eyebrow{font-size:13px;font-weight:500}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:48px 40px;margin-top:3rem}
+.grid article{padding-top:22px}.grid article p{font-size:17px}
+.stats b{font-size:clamp(4rem,9.75vw,6.2rem);letter-spacing:-.03em;line-height:.9;margin-bottom:.25em}
+.list{font-size:1.25rem}.list li{margin:.9em 0}
+.lede,#about p,#industries p{font-size:1.2rem}
+.hero{padding-top:clamp(60px,8vw,100px);padding-bottom:0}
+.flow b{font-size:1.25rem}
