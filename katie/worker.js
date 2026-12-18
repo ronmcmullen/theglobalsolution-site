@@ -35,18 +35,31 @@ export default {
     if (url.pathname === "/book") {
       for (const k of ["start", "name", "email", "phone", "timezone"]) if (!b[k]) return json({ error: `missing ${k}` }, 400);
       if (!inHours(b.start)) return json({ error: "outside business hours" }, 400);
-      const r = await fetch(`${CAL}/bookings`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env.CAL_API_KEY}`, "cal-api-version": "2024-08-13", "content-type": "application/json" },
-        body: JSON.stringify({
-          start: new Date(b.start).toISOString(),
-          username: env.CAL_USERNAME, eventTypeSlug: env.CAL_EVENT_SLUG,
-          attendee: { name: b.name, email: b.email, timeZone: b.timezone, phoneNumber: b.phone },
-          metadata: { topic: String(b.topic || "").slice(0, 200), source: "Katie voice agent" },
-        }),
-      });
-      const d = await r.json();
-      return r.ok ? json({ booked: true, start: b.start }) : json({ booked: false, error: d.error || d }, 502);
+      // Phone must be E.164 for Cal.com; assume US if 10 digits.
+      const digits = String(b.phone).replace(/\D/g, "");
+      const phone = digits.length === 10 ? `+1${digits}` : digits.length === 11 && digits[0] === "1" ? `+${digits}` : `+${digits}`;
+      const base = {
+        start: new Date(b.start).toISOString(),
+        username: env.CAL_USERNAME, eventTypeSlug: env.CAL_EVENT_SLUG,
+      };
+      const attempts = [
+        { ...base, attendee: { name: b.name, email: b.email, timeZone: b.timezone, phoneNumber: phone, language: "en" },
+          bookingFieldsResponses: { notes: `Topic: ${String(b.topic || "").slice(0, 300)}. Phone: ${phone}. Booked by Katie.` } },
+        { ...base, attendee: { name: b.name, email: b.email, timeZone: b.timezone, language: "en" } }, // fallback: no phone/notes
+      ];
+      let last;
+      for (const body of attempts) {
+        const r = await fetch(`${CAL}/bookings`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${env.CAL_API_KEY}`, "cal-api-version": "2024-08-13", "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) return json({ booked: true, start: b.start });
+        last = { status: r.status, detail: d };
+        console.log("cal booking failed", JSON.stringify(last)); // visible in Cloudflare Logs
+      }
+      return json({ booked: false, error: last }, 502);
     }
     return json({ error: "not found" }, 404);
   },
