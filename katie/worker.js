@@ -56,6 +56,7 @@ export default {
     if (req.headers.get("authorization") !== `Bearer ${env.TOOL_TOKEN}`) return json({ error: "unauthorized" }, 401);
     const url = new URL(req.url);
     const b = await req.json().catch(() => ({}));
+    console.log("katie request", url.pathname, "fields:", Object.keys(b).join(","), "start:", b.start || "-"); // no personal data logged
 
     if (url.pathname === "/slots") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || "")) return json({ error: "date must be YYYY-MM-DD" }, 400);
@@ -70,8 +71,8 @@ export default {
     }
 
     if (url.pathname === "/book") {
-      for (const k of ["start", "name", "email", "phone", "timezone"]) if (!b[k]) return json({ error: `missing ${k}` }, 400);
-      if (!inHours(b.start)) return json({ error: "outside business hours" }, 400);
+      for (const k of ["start", "name", "email", "phone", "timezone"]) if (!b[k]) { console.log("book rejected: missing", k); return json({ error: `missing ${k}` }, 400); }
+      if (!inHours(b.start)) { console.log("book rejected: outside hours", b.start); return json({ error: "outside business hours" }, 400); }
       // Phone must be E.164 for Cal.com; assume US if 10 digits.
       const digits = String(b.phone).replace(/\D/g, "");
       const phone = digits.length === 10 ? `+1${digits}` : digits.length === 11 && digits[0] === "1" ? `+${digits}` : `+${digits}`;
