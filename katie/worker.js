@@ -1,6 +1,6 @@
 // Katie booking webhook for Cloudflare Workers. Holds no secrets in code.
-// Secrets (set in the Cloudflare dashboard): CAL_API_KEY, TOOL_TOKEN
-// Variables (wrangler.toml): CAL_USERNAME, CAL_EVENT_SLUG
+// Secrets (set in the Cloudflare dashboard): CAL_API_KEY, TOOL_TOKEN, RESEND_API_KEY, ELEVEN_WEBHOOK_SECRET
+// Variables: CAL_USERNAME, CAL_EVENT_SLUG (wrangler.toml); NOTIFY_EMAIL (set in the dashboard, keeps the address out of the repo)
 // Status: written 2026-12-18, UNTESTED. Test against a real Cal.com account before use.
 
 const CAL = "https://api.cal.com/v2";
@@ -13,9 +13,46 @@ function eastern(iso) {
 }
 const inHours = iso => { const e = eastern(iso); return !["Sat", "Sun"].includes(e.day) && e.hour >= 9 && e.hour < 17; };
 
+
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ElevenLabs signs post-call webhooks: header "ElevenLabs-Signature: t=<ts>,v0=<hmac>" over `${ts}.${rawBody}`.
+async function validSignature(raw, header, secret) {
+  const m = /t=(\d+),v0=([0-9a-f]+)/.exec(header || "");
+  if (!m || Math.abs(Date.now() / 1000 - +m[1]) > 1800) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${m[1]}.${raw}`));
+  const hex = [...new Uint8Array(sig)].map(x => x.toString(16).padStart(2, "0")).join("");
+  return hex === m[2];
+}
+
+async function emailSummary(env, ev) {
+  const d = ev.data || {};
+  const a = d.analysis || {};
+  const got = Object.entries(a.data_collection_results || {}).map(([k, v]) => `<li><b>${esc(k)}:</b> ${esc(v && v.value)}</li>`).join("");
+  const lines = (d.transcript || []).map(t => `<p><b>${t.role === "agent" ? "Katie" : "Caller"}:</b> ${esc(t.message)}</p>`).join("");
+  const html = `<h2>Katie call summary</h2><p>${esc(a.transcript_summary || "No summary.")}</p>` +
+    (got ? `<h3>Details collected</h3><ul>${got}</ul>` : "") +
+    `<p><b>Call result:</b> ${esc(a.call_successful || "unknown")}</p><h3>Transcript</h3>${lines}`;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ from: "Katie <onboarding@resend.dev>", to: [env.NOTIFY_EMAIL], subject: "Katie call: " + (a.call_summary_title || "new call"), html }),
+  });
+  if (!r.ok) console.log("resend failed", r.status, await r.text());
+  return r.ok;
+}
+
 export default {
   async fetch(req, env) {
     if (req.method !== "POST") return json({ error: "POST only" }, 405);
+    if (new URL(req.url).pathname === "/call-summary") {
+      const raw = await req.text();
+      if (!(await validSignature(raw, req.headers.get("elevenlabs-signature"), env.ELEVEN_WEBHOOK_SECRET))) return json({ error: "bad signature" }, 401);
+      const ev = JSON.parse(raw);
+      if (ev.type === "post_call_transcription") await emailSummary(env, ev);
+      return json({ ok: true });
+    }
     if (req.headers.get("authorization") !== `Bearer ${env.TOOL_TOKEN}`) return json({ error: "unauthorized" }, 401);
     const url = new URL(req.url);
     const b = await req.json().catch(() => ({}));
