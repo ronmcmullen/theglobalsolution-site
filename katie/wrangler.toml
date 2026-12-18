@@ -1,0 +1,8 @@
+name = "katie-booking"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+CAL_USERNAME = "ronald-mcmullen-go9w7o"
+CAL_EVENT_SLUG = "30min"
+# Secrets, set in the Cloudflare dashboard (never here): CAL_API_KEY, TOOL_TOKEN
