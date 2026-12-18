@@ -47,3 +47,23 @@ h3{font-size:clamp(1.6rem,3.5vw,2.2rem);letter-spacing:-.01em;line-height:1.08}
 .lede,#about p,#industries p{font-size:1.2rem}
 .hero{padding-top:clamp(60px,8vw,100px);padding-bottom:0}
 .flow b{font-size:1.25rem}
+/* v5: mobile nav, hero, a11y */
+.skip{position:absolute;left:-999px;top:8px;background:#fff;color:var(--ink);padding:.6em 1em;z-index:10;border-radius:6px}.skip:focus{left:8px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.brand{white-space:nowrap}
+.menu{display:none;background:none;border:1px solid var(--ink);border-radius:999px;padding:.4em 1em;font:inherit;color:inherit;cursor:pointer}
+.hero-text .eyebrow,.hero-text h1,.hero-text .lede,.hero-text .cta{animation:rise .8s ease both}
+.hero-text h1{animation-delay:.08s}.hero-text .lede{animation-delay:.16s}.hero-text .cta{animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(.5em)}}
+@media(prefers-reduced-motion:reduce){.hero-text *{animation:none!important}}
+@media(max-width:800px){
+  .menu{display:inline-block}
+  .nav{flex-wrap:wrap}
+  .nav nav{display:none;width:100%;flex-direction:column;align-items:flex-start;gap:14px;padding:16px 0 8px}
+  .nav nav.open{display:flex}
+  .nav nav a:not(.btn){display:inline}
+  .hero-full{min-height:0;height:min(88svh,640px)}
+  .hero-text{padding:40px 5vw 32px}
+  h1{font-size:clamp(2.2rem,10vw,3rem)}
+  .lede{font-size:1.05rem}.hero-text .eyebrow{font-size:11px}
+}
